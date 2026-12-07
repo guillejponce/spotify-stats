@@ -1,4 +1,4 @@
-import type { RawSet, RawSetlist, RawSong } from "@/lib/setlistfm";
+import { readSets, type RawSet, type RawSetlist, type RawSong } from "@/lib/setlistfm";
 
 export interface RankedItem {
   id: string;
@@ -166,7 +166,7 @@ export function buildConcertStats(setlists: RawSetlist[]): ConcertStats {
     const tour = setlist.tour?.name?.trim();
     if (tour) bump(tours, tour.toLowerCase(), showId, tour);
 
-    const sets = asList(setlist.set);
+    const sets = readSets(setlist);
     const heard = new Set<string>();
     let songCount = 0;
     let encore = false;
@@ -260,7 +260,8 @@ export function describeSetlist(setlist: RawSetlist): SetlistView | null {
   const blocks: SetlistBlock[] = [];
   let mainIndex = 0;
   let encoreIndex = 0;
-  const sets = asList(setlist.set);
+  const sets = readSets(setlist);
+  const mainSetCount = sets.filter((set) => !(typeof set.encore === "number" && set.encore > 0)).length;
 
   for (const set of sets) {
     const songs = asList(set.song)
@@ -290,7 +291,7 @@ export function describeSetlist(setlist: RawSetlist): SetlistView | null {
       title = encoreIndex === 1 ? "Encore" : `Encore ${encoreIndex}`;
     } else {
       mainIndex += 1;
-      title = custom || (sets.length > 1 ? `Set ${mainIndex}` : "Set");
+      title = custom || (mainSetCount > 1 ? `Set ${mainIndex}` : "Set");
     }
     if (custom && isEncore) title = `${title} · ${custom}`;
     blocks.push({ title, songs });

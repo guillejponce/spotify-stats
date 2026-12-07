@@ -38,6 +38,7 @@ export type RawSetlist = {
   tour?: { name?: string };
   info?: string;
   set?: RawSet | RawSet[];
+  sets?: { set?: RawSet | RawSet[] } | RawSet[];
 };
 
 export type AttendedPage =
@@ -50,6 +51,16 @@ export type AttendedPage =
 function asList<T>(value: T | T[] | undefined): T[] {
   if (!value) return [];
   return Array.isArray(value) ? value : [value];
+}
+
+export function readSets(setlist: RawSetlist): RawSet[] {
+  const wrapped = setlist.sets && !Array.isArray(setlist.sets) ? setlist.sets.set : setlist.sets;
+  return asList(setlist.set ?? wrapped);
+}
+
+function normalizeSetlist(raw: RawSetlist): RawSetlist {
+  const sets = readSets(raw);
+  return sets.length ? { ...raw, set: sets } : raw;
 }
 
 export function setlistFmConfigured(): boolean {
@@ -128,7 +139,7 @@ async function fetchAttendedPage(
   };
   return {
     status: response.status,
-    setlists: asList(json.setlist),
+    setlists: asList(json.setlist).map(normalizeSetlist),
     total: Number(json.total) || 0,
     itemsPerPage: Number(json.itemsPerPage) || 20,
   };
@@ -173,7 +184,7 @@ export async function loadAttendedSetlists(username: string): Promise<AttendedPa
 }
 
 function asSongList(setlist: RawSetlist): RawSong[] {
-  return asList(setlist.set).flatMap((set) => asList(set.song));
+  return readSets(setlist).flatMap((set) => asList(set.song));
 }
 
 export function setlistHasSongs(setlist: RawSetlist): boolean {
@@ -205,7 +216,7 @@ async function fetchSetlist(id: string): Promise<RawSetlist | null> {
     error.name = "SetlistError";
     throw error;
   }
-  return (await response.json()) as RawSetlist;
+  return normalizeSetlist((await response.json()) as RawSetlist);
 }
 
 const getCachedSetlist = unstable_cache(
